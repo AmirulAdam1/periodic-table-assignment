@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html>
+<head>
+	<title>Periodic Table of Data</title>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, user-scalable=no, minimum-scale=1.0, maximum-scale=1.0">
+	<style>
+		body {
+			margin: 0;
+			background-color: #000;
+			color: #fff;
+			font-family: Helvetica, sans-serif;
+			overflow: hidden;
+		}
+		a { color: #ffffff; }
+
+		#menu {
+			position: absolute;
+			bottom: 20px;
+			width: 100%;
+			text-align: center;
+		}
+
+		.element {
+			width: 120px;
+			height: 160px;
+			box-shadow: 0px 0px 12px rgba(0,255,255,0.5);
+			border: 1px solid rgba(127,255,255,0.25);
+			font-family: Helvetica, sans-serif;
+			text-align: center;
+			line-height: normal;
+			cursor: default;
+            background-color: rgba(0,0,0,0.8); 
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-start;
+            padding-top: 10px;
+            box-sizing: border-box;
+		}
+
+		.element:hover {
+			box-shadow: 0px 0px 12px rgba(0,255,255,0.75);
+			border: 1px solid rgba(127,255,255,0.75);
+		}
+
+        /* Styling per Image B [cite: 13] */
+        .element img {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            object-fit: cover;
+            margin-bottom: 10px;
+            border: 2px solid white;
+        }
+
+		.element .name {
+			font-size: 12px;
+			font-weight: bold;
+			color: rgba(255,255,255,0.9);
+            margin-bottom: 5px;
+		}
+
+		.element .details {
+			font-size: 10px;
+			color: rgba(255,255,255,0.7);
+		}
+
+        .element .networth {
+            font-size: 10px;
+            margin-top: 5px;
+            font-weight: bold;
+        }
+
+		button {
+			color: rgba(127,255,255,0.75);
+			background: transparent;
+			outline: 1px solid rgba(127,255,255,0.75);
+			border: 0px;
+			padding: 5px 10px;
+			cursor: pointer;
+		}
+
+		button:hover {
+			background-color: rgba(0,255,255,0.5);
+		}
+
+		button:active {
+			color: #000000;
+			background-color: rgba(0,255,255,0.75);
+		}
+	</style>
+</head>
+<body>
+
+	<div id="container"></div>
+	<div id="menu">
+		<button id="table">TABLE</button>
+		<button id="sphere">SPHERE</button>
+		<button id="helix">HELIX</button>
+		<button id="grid">GRID</button>
+	</div>
+
+    <script type="module">
+		import * as THREE from 'https://unpkg.com/three@0.126.0/build/three.module.js';
+		import { TWEEN } from 'https://unpkg.com/three@0.126.0/examples/jsm/libs/tween.module.min.js';
+		import { TrackballControls } from 'https://unpkg.com/three@0.126.0/examples/jsm/controls/TrackballControls.js';
+		import { CSS3DRenderer, CSS3DObject } from 'https://unpkg.com/three@0.126.0/examples/jsm/renderers/CSS3DRenderer.js';
+
+		let camera, scene, renderer;
+		let controls;
+
+		const objects = [];
+		const targets = { table: [], sphere: [], helix: [], grid: [] };
+
+        // ---------------------------------------------------------
+		//  CONFIGURATION: LIVE CSV URL
+		// ---------------------------------------------------------
+		const csvUrl = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQ6ANDSmo8I06CXnrDrCtdbPq5nMNaDdzD78DUCgWRo5-uStHRfusaGGMOCKsfMmT0m-PaegjMGklcJ/pub?output=csv';
+
+		// ---------------------------------------------------------
+		//  INITIATION
+		// ---------------------------------------------------------
+		
+		// Fetch the CSV data first, then initialize the world
+		fetch(csvUrl)
+			.then(response => response.text())
+			.then(csvText => {
+				const tableData = parseCSV(csvText);
+				init(tableData);
+				animate();
+			})
+			.catch(err => console.error("Error loading CSV:", err));
+
+		// Helper: Parse CSV
+		function parseCSV(csv) {
+        const lines = csv.split('\n');
+        const result = [];
+        
+        for(let i=1; i<lines.length; i++){
+            const line = lines[i].trim();
+            if(!line) continue;
+
+            // This regex correctly handles names with spaces like "Lee Siew Suan"
+            const columns = line.split(/,(?=(?:(?:[^"]*"){2})*[^"]*$)/);
+            
+            if(columns.length < 6) continue; // Skip malformed lines
+
+            // Clean up quotes and currency symbols
+            const rawNetWorth = columns[5] ? columns[5].replace(/[",\$]/g, '') : '0';
+            
+            result.push({
+                name: columns[0].replace(/^"|"$/g, ''),
+                photo: columns[1].replace(/^"|"$/g, ''),
+                age: columns[2].replace(/^"|"$/g, ''),
+                country: columns[3].replace(/^"|"$/g, ''),
+                interest: columns[4].replace(/^"|"$/g, ''),
+                netWorthDisplay: columns[5].replace(/^"|"$/g, ''), // Keep original formatting for display
+                netWorthValue: parseFloat(rawNetWorth) // Number for logic
+            });
+        }
+        return result;
+    }
+
+    // ---------------------------------------------------------
+    //  MAIN SCENE SETUP
+    // ---------------------------------------------------------
+    function init(tableData) {
+        camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 1, 10000);
+        camera.position.z = 3000;
+
+        scene = new THREE.Scene();
+
+        // Populate 3D Objects with Data
+        for (let i = 0; i < tableData.length; i++) {
+
+            const item = tableData[i];
+            const element = document.createElement('div');
+            element.className = 'element';
+
+            // Color Logic: Red <100k, Orange >100k, Green >200k
+            let bgColor = 'rgba(0, 128, 0, 0.85)'; // Default Green (> 200k)
+            
+            if (item.netWorthValue < 100000) {
+                bgColor = 'rgba(200, 40, 40, 0.85)'; // Red
+            } else if (item.netWorthValue >= 100000 && item.netWorthValue <= 200000) {
+                bgColor = 'rgba(255, 140, 0, 0.85)'; // Orange
+            }
+            element.style.backgroundColor = bgColor;
+
+            // Structure: Photo -> Name -> Details -> Net Worth
+            const img = document.createElement('img');
+            img.src = item.photo;
+            element.appendChild(img);
+
+            const name = document.createElement('div');
+            name.className = 'name';
+            name.textContent = item.name;
+            element.appendChild(name);
+
+            const details = document.createElement('div');
+            details.className = 'details';
+            details.innerHTML = `${item.age} <br> ${item.country} <br> ${item.interest}`;
+            element.appendChild(details);
+
+            const nw = document.createElement('div');
+            nw.className = 'networth';
+            nw.textContent = item.netWorthDisplay;
+            element.appendChild(nw);
+
+            const object = new CSS3DObject(element);
+            object.position.x = Math.random() * 4000 - 2000;
+            object.position.y = Math.random() * 4000 - 2000;
+            object.position.z = Math.random() * 4000 - 2000;
+            scene.add(object);
+            objects.push(object);
+
+            // Table Layout (20x10)
+            const objectTable = new THREE.Object3D();
+            objectTable.position.x = ((i % 20) * 140) - 1330;
+            objectTable.position.y = - (Math.floor(i / 20) * 180) + 990;
+            targets.table.push(objectTable);
+        }
+
+        // Sphere Layout
+        const vector = new THREE.Vector3();
+        for (let i = 0, l = objects.length; i < l; i++) {
+            const phi = Math.acos(-1 + (2 * i) / l);
+            const theta = Math.sqrt(l * Math.PI) * phi;
+            const object = new THREE.Object3D();
+            object.position.setFromSphericalCoords(800, phi, theta);
+            vector.copy(object.position).multiplyScalar(2);
+            object.lookAt(vector);
+            targets.sphere.push(object);
+        }
+
+        // Double Helix Layout
+        for (let i = 0, l = objects.length; i < l; i++) {
+            const theta = i * 0.175 + Math.PI;
+            const y = -(i * 8) + 450;
+            const object = new THREE.Object3D();
+
+            // Create double strand by flipping PI every other item
+            const isStrand2 = i % 2 === 0; 
+            const phaseOffset = isStrand2 ? Math.PI : 0;
+
+            object.position.setFromCylindricalCoords(900, theta + phaseOffset, y);
+
+            vector.x = object.position.x * 2;
+            vector.y = object.position.y;
+            vector.z = object.position.z * 2;
+
+            object.lookAt(vector);
+            targets.helix.push(object);
+        }
+
+        // Grid Layout (5x4x10)
+        for (let i = 0; i < objects.length; i++) {
+            const object = new THREE.Object3D();
+            object.position.x = ((i % 5) * 400) - 800; // Width: 5
+            object.position.y = (-(Math.floor(i / 5) % 4) * 400) + 800; // Height: 4
+            object.position.z = (Math.floor(i / 20) * 1000) - 2000; // Depth (remainder)
+            targets.grid.push(object);
+        }
+
+        // Renderer
+        renderer = new CSS3DRenderer();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        document.getElementById('container').appendChild(renderer.domElement);
+
+        // Controls
+        controls = new TrackballControls(camera, renderer.domElement);
+        controls.minDistance = 500;
+        controls.maxDistance = 6000;
+        controls.addEventListener('change', render);
+
+        // Buttons
+        document.getElementById('table').addEventListener('click', function () {
+            transform(targets.table, 2000);
+        });
+        document.getElementById('sphere').addEventListener('click', function () {
+            transform(targets.sphere, 2000);
+        });
+        document.getElementById('helix').addEventListener('click', function () {
+            transform(targets.helix, 2000);
+        });
+        document.getElementById('grid').addEventListener('click', function () {
+            transform(targets.grid, 2000);
+        });
+
+        // Start with Table View
+        transform(targets.table, 2000);
+        window.addEventListener('resize', onWindowResize);
+    }
+
+    function transform(targets, duration) {
+        TWEEN.removeAll();
+        for (let i = 0; i < objects.length; i++) {
+            const object = objects[i];
+            const target = targets[i];
+
+            new TWEEN.Tween(object.position)
+                .to({ x: target.position.x, y: target.position.y, z: target.position.z }, Math.random() * duration + duration)
+                .easing(TWEEN.Easing.Exponential.InOut)
+                .start();
+
+            new TWEEN.Tween(object.rotation)
+                .to({ x: target.rotation.x, y: target.rotation.y, z: target.rotation.z }, Math.random() * duration + duration)
+                .easing(TWEEN.Easing.Exponential.InOut)
+                .start();
+        }
+
+        new TWEEN.Tween(this)
+            .to({}, duration * 2)
+            .onUpdate(render)
+            .start();
+    }
+
+    function onWindowResize() {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        render();
+    }
+
+    function animate() {
+        requestAnimationFrame(animate);
+        TWEEN.update();
+        controls.update();
+    }
+
+    function render() {
+        renderer.render(scene, camera);
+    }
+	</script>
+</body>
+</html>
