@@ -99,6 +99,7 @@
 		<button id="sphere">SPHERE</button>
 		<button id="helix">HELIX</button>
 		<button id="grid">GRID</button>
+        <button id="pyramid">PYRAMID</button>
 	</div>
 
     <script type="module">
@@ -111,7 +112,7 @@
 		let controls;
 
 		const objects = [];
-		const targets = { table: [], sphere: [], helix: [], grid: [] };
+		const targets = { table: [], sphere: [], helix: [], grid: [], pyramid: [] };
 
         // ---------------------------------------------------------
 		//  CONFIGURATION: LIVE CSV URL
@@ -263,6 +264,44 @@
             targets.grid.push(object);
         }
 
+        // Pyramid (Tetrahedron) Layout
+        let pyramidIter = 0;
+        let layer = 0;
+
+        // Loop until we account for all objects
+        while (pyramidIter < objects.length) {
+            layer++; // Start at layer 1 (top)
+            
+            // For each layer, we create a triangle
+            // A layer 'n' has 'n' rows
+            for (let row = 0; row < layer; row++) {
+                
+                // A row 'r' has 'r + 1' items
+                for (let col = 0; col <= row; col++) {
+                    
+                    if (pyramidIter >= objects.length) break;
+
+                    const object = new THREE.Object3D();
+                    
+                    // Spacing constants
+                    const spacing = 180;
+                    
+                    // MATH EXPLANATION:
+                    // x: spread elements horizontally, centered based on the current row width
+                    // z: spread rows depth-wise, shifting slightly to nestle in the gap of the previous row (hex packing)
+                    // y: stack layers vertically
+                    
+                    object.position.x = (col * spacing) - (row * spacing / 2);
+                    object.position.z = (row * spacing * 0.866) - (layer * spacing * 0.866 / 2); // 0.866 is approx sqrt(3)/2
+                    object.position.y = -(layer * spacing * 0.816) + 1000; // 0.816 is approx sqrt(2/3), +1000 to center vertically
+
+                    targets.pyramid.push(object);
+                    pyramidIter++;
+                }
+                if (pyramidIter >= objects.length) break;
+            }
+        }
+
         // Renderer
         renderer = new CSS3DRenderer();
         renderer.setSize(window.innerWidth, window.innerHeight);
@@ -286,6 +325,9 @@
         });
         document.getElementById('grid').addEventListener('click', function () {
             transform(targets.grid, 2000);
+        });
+        document.getElementById('pyramid').addEventListener('click', function () {
+            transform(targets.pyramid, 2000);
         });
 
         // Start with Table View
