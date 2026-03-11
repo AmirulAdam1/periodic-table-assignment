@@ -2,7 +2,7 @@
 
 An interactive 3D visualization project that renders personnel data in a periodic table style. This application is a modified version of the Three.js Periodic Table demo, retrieves live data from a Google Sheet, secures access via Google Sign-In, and offers multiple 3D geometric layouts.
 
-Live Demo: https://amiruladam1.github.io/periodic-table-assignment/)
+Live Demo: https://amiruladam1.github.io/3d-data-visualizer/)
 
 ## 🚀 Features
 
@@ -30,8 +30,8 @@ Live Demo: https://amiruladam1.github.io/periodic-table-assignment/)
 
 ### 1. Clone the Repository
 ```bash
-git clone [https://github.com/your-username/periodic-table-assignment.git](https://github.com/your-username/periodic-table-assignment.git)
-cd periodic-table-assignment
+git clone https://github.com/AmirulAdam1/3d-data-visualizer.git
+cd 3d-data-visualizer
 ```
 
 ### 2. Configure Google Cloud Credentials
